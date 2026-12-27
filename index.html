@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yomi — Personal Companion</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            espresso: '#120f0d',
+            charcoal: '#1b1613',
+            surface: '#241d19',
+            surfaceAlt: '#2d241f',
+            oat: '#f2e8dc',
+            muted: '#b5a594',
+            terracotta: '#c86d51',
+            cognac: '#d99b52',
+            sage: '#7d9478',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #120f0d;
+      color: #f2e8dc;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-espresso text-oat antialiased selection:bg-terracotta/30 selection:text-oat">
+  <div id="app" class="mx-auto max-w-4xl px-4 pb-24 pt-5 sm:px-6">
+    <!-- Top Header -->
+    <header class="mb-6 flex flex-col gap-4 rounded-3xl border border-oat/10 bg-charcoal p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-terracotta/20 font-serif text-lg font-semibold text-terracotta ring-1 ring-terracotta/40">Y</span>
+          <div>
+            <h1 class="font-serif text-2xl font-semibold tracking-tight text-oat">Yomi</h1>
+            <p id="header-date" class="text-xs text-muted"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Backup / Restore / Reset Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-export" type="button" class="rounded-xl border border-oat/15 bg-surface px-3 py-2 text-xs font-medium text-oat transition hover:border-cognac/60 hover:text-cognac">
+          Export JSON
+        </button>
+        <label class="cursor-pointer rounded-xl border border-oat/15 bg-surface px-3 py-2 text-xs font-medium text-oat transition hover:border-cognac/60 hover:text-cognac">
+          Import JSON
+          <input id="input-import" type="file" accept="application/json" class="hidden" />
+        </label>
+        <button id="btn-reset" type="button" class="rounded-xl border border-terracotta/30 bg-terracotta/10 px-3 py-2 text-xs font-medium text-terracotta transition hover:bg-terracotta/20">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast / Status Banner -->
+    <div id="toast" class="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-cognac/40 bg-surfaceAlt px-4 py-2 text-xs font-medium text-oat opacity-0 shadow-lg transition-opacity duration-300 sm:bottom-6"></div>
+
+    <!-- Navigation Tabs -->
+    <nav aria-label="Primary navigation" class="no-scrollbar mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-oat/10 bg-charcoal p-1.5">
+      <button data-tab="alarms" class="tab-btn flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-medium transition sm:text-sm">Fajr &amp; Alarms</button>
+      <button data-tab="azkar" class="tab-btn flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-medium transition sm:text-sm">Azkar</button>
+      <button data-tab="food" class="tab-btn flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-medium transition sm:text-sm">Food</button>
+      <button data-tab="reminders" class="tab-btn flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-medium transition sm:text-sm">Reminders</button>
+      <button data-tab="fitness" class="tab-btn flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-medium transition sm:text-sm">Fitness</button>
+    </nav>
+
+    <!-- Tab Panels -->
+    <main id="tab-content" class="space-y-6"></main>
+  </div>
+
+  <!-- Reset Confirmation Modal (no alert/confirm) -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-3xl border border-oat/15 bg-charcoal p-6 shadow-2xl">
+      <h2 class="font-serif text-lg font-semibold text-oat">Reset Yomi data?</h2>
+      <p class="mt-2 text-sm text-muted">This restores sample defaults for Azkar, Food, Reminders, and Fitness in this browser. Export JSON first if you want a backup.</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="cancel-reset" type="button" class="rounded-xl border border-oat/15 bg-surface px-4 py-2 text-xs font-medium text-oat hover:bg-surfaceAlt">Cancel</button>
+        <button id="confirm-reset" type="button" class="rounded-xl bg-terracotta px-4 py-2 text-xs font-medium text-espresso hover:opacity-90">Confirm Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'yomi_web_v1';
+
+    const DEFAULT_AZKAR = {
+      morning: [
+        { id: 'm1', text: 'SubhanAllahi wa bihamdihi', target: 3, count: 0 },
+        { id: 'm2', text: 'Allahumma bika asbahna wa bika amsayna', target: 1, count: 0 },
+        { id: 'm3', text: 'Hasbiyallahu la ilaha illa Huwa', target: 7, count: 0 },
+      ],
+      evening: [
+        { id: 'e1', text: 'A\'udhu bi-kalimatillahi-t-tammati min sharri ma khalaq', target: 3, count: 0 },
+        { id: 'e2', text: 'Raditu Billahi Rabban wa bil-Islami dinan', target: 3, count: 0 },
+      ],
+      tasbiha: [
+        { id: 't1', text: 'SubhanAllah', target: 33, count: 0 },
+        { id: 't2', text: 'Alhamdulillah', target: 33, count: 0 },
+        { id: 't3', text: 'Allahu Akbar', target: 34, count: 0 },
+      ],
+    };
+
+    function todayKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function createDefaultState() {
+      const today = todayKey(0);
+      return {
+        activeTab: 'alarms',
+        alarms: {
+          fajrTime: '05:18',
+          sheroukTime: '06:46',
+          targetBedtime: '22:30',
+          cycles: 5,
+          items: [
+            { id: 'a1', label: 'Fajr Wake', time: '05:18', enabled: true },
+            { id: 'a2', label: 'Sherouk Buffer', time: '06:30', enabled: true },
+            { id: 'a3', label: 'Evening Wind-Down', time: '22:00', enabled: false },
+          ],
+        },
+        azkar: {
+          subtab: 'morning',
+          lists: structuredClone(DEFAULT_AZKAR),
+        },
+        food: {
+          calorieGoal: 2150,
+          proteinGoal: 135,
+          logsByDate: {
+            [today]: [
+              { id: 'f1', name: 'Oats, Greek yogurt & berries', calories: 520, protein: 34, carbs: 64, fat: 13 },
+              { id: 'f2', name: 'Grilled chicken, rice & greens', calories: 740, protein: 58, carbs: 78, fat: 19 },
+            ],
+            [todayKey(-1)]: [{ id: 'f0', name: 'Daily total estimate', calories: 2080, protein: 128, carbs: 210, fat: 68 }],
+            [todayKey(-2)]: [{ id: 'f-2', name: 'Daily total estimate', calories: 2210, protein: 136, carbs: 225, fat: 72 }],
+          },
+        },
+        reminders: {
+          fastingDay: false,
+          waterGlasses: 4,
+          waterGoal: 8,
+          affirmations: [
+            'Consistency matters more than intensity today.',
+            'Protect my sleep, my focus, and my peace.',
+            'Small honest steps compound over time.',
+          ],
+        },
+        fitness: {
+          workouts: [
+            { id: 'w1', date: today, title: 'Upper Push & Core', notes: 'Incline DB press, dips, hollow holds' },
+          ],
+          measurements: [
+            { id: 'm-4', date: todayKey(-28), weightKg: 76.4, waistCm: 83 },
+            { id: 'm-3', date: todayKey(-21), weightKg: 75.9, waistCm: 82.5 },
+            { id: 'm-2', date: todayKey(-14), weightKg: 75.5, waistCm: 82 },
+            { id: 'm-1', date: todayKey(-7), weightKg: 75.1, waistCm: 81.4 },
+            { id: 'm-0', date: today, weightKg: 74.8, waistCm: 81 },
+          ],
+          checklist: [
+            { id: 'c1', label: 'Creatine / electrolytes', done: true },
+            { id: 'c2', label: '10 min mobility & stretching', done: false },
+            { id: 'c3', label: '8,000+ steps', done: true },
+            { id: 'c4', label: 'Screens off 45m before bed', done: false },
+          ],
+        },
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        return { ...createDefaultState(), ...JSON.parse(raw) };
+      } catch (err) {
+        console.error('Failed to load Yomi state:', err);
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Failed to save Yomi state:', err);
+      }
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function playTestChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const t = ctx.currentTime + i * 0.22;
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.exponentialRampToValueAtTime(0.14, t + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.9);
+        });
+        showToast('Playing browser test chime');
+      } catch (err) {
+        showToast('Audio unavailable in this browser');
+      }
+    }
+
+    function formatSleepCycles(fajrTime, cycles) {
+      const [h, m] = fajrTime.split(':').map(Number);
+      const totalMins = (h || 5) * 60 + (m || 0) - cycles * 90 - 15;
+      const wrapped = ((totalMins % 1440) + 1440) % 1440;
+      const bh = String(Math.floor(wrapped / 60)).padStart(2, '0');
+      const bm = String(wrapped % 60).padStart(2, '0');
+      return `${bh}:${bm}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function renderHeaderDate() {
+      document.getElementById('header-date').textContent = new Date().toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+
+    function renderTabs() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? 'tab-btn flex-1 whitespace-nowrap rounded-xl bg-terracotta px-3.5 py-2.5 text-xs font-semibold text-espresso shadow-sm transition sm:text-sm'
+          : 'tab-btn flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-medium text-muted transition hover:bg-surface hover:text-oat sm:text-sm';
+      });
+    }
+
+    function renderAlarmsTab() {
+      const { fajrTime, sheroukTime, cycles, items } = state.alarms;
+      const recommendedBed = formatSleepCycles(fajrTime, cycles);
+      return `
+        <div class="grid gap-4 md:grid-cols-2">
+          <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <div class="flex items-center justify-between">
+              <h2 class="font-serif text-lg font-semibold text-oat">Fajr &amp; Sleep Cycles</h2>
+              <button id="btn-chime" type="button" class="rounded-xl bg-cognac/20 px-3 py-1.5 text-xs font-medium text-cognac ring-1 ring-cognac/40 hover:bg-cognac/30">Test Chime</button>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              <label class="block text-xs text-muted">
+                Fajr Time
+                <input id="fajr-time" type="time" value="${fajrTime}" class="mt-1.5 w-full rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+              </label>
+              <label class="block text-xs text-muted">
+                Sherouk Time
+                <input id="sherouk-time" type="time" value="${sheroukTime}" class="mt-1.5 w-full rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+              </label>
+            </div>
+            <div class="mt-4 rounded-2xl border border-oat/10 bg-surface p-4">
+              <div class="flex items-center justify-between text-xs text-muted">
+                <span>90-min cycles (incl. 15m wind-down)</span>
+                <span class="font-semibold text-cognac">${cycles} cycles (${(cycles * 1.5).toFixed(1)}h)</span>
+              </div>
+              <input id="cycle-range" type="range" min="3" max="6" value="${cycles}" class="mt-3 w-full accent-terracotta" />
+              <p class="mt-3 text-sm text-oat">Suggested bedtime: <span class="font-serif text-base font-semibold text-cognac">${recommendedBed}</span></p>
+            </div>
+          </section>
+
+          <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <h2 class="font-serif text-lg font-semibold text-oat">Alarm Planner</h2>
+            <div class="mt-4 space-y-2.5">
+              ${items.map((item) => `
+                <div class="flex items-center justify-between rounded-2xl border border-oat/10 bg-surface px-4 py-3">
+                  <div>
+                    <p class="text-sm font-medium text-oat">${escapeHtml(item.label)}</p>
+                    <p class="text-xs text-muted">${item.time}</p>
+                  </div>
+                  <button data-alarm-toggle="${item.id}" type="button" class="rounded-full px-3 py-1 text-xs font-medium transition ${item.enabled ? 'bg-sage/25 text-sage ring-1 ring-sage/50' : 'bg-surfaceAlt text-muted'}">
+                    ${item.enabled ? 'On' : 'Off'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+            <form id="alarm-form" class="mt-4 flex gap-2">
+              <input id="alarm-label" type="text" required placeholder="Label (e.g. Nap)" class="min-w-0 flex-1 rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat placeholder:text-muted/60" />
+              <input id="alarm-time" type="time" value="13:30" required class="rounded-xl border border-oat/15 bg-surface px-2.5 py-2 text-sm text-oat" />
+              <button type="submit" class="rounded-xl bg-terracotta px-3.5 py-2 text-xs font-semibold text-espresso">Add</button>
+            </form>
+          </section>
+        </div>
+        <p class="rounded-2xl border border-cognac/25 bg-cognac/10 px-4 py-3 text-xs text-muted">
+          Note: Browser alarms cannot wake a locked phone or read HealthKit. Native <span class="text-oat">AlarmKit</span> schedules and <span class="text-oat">Apple Health</span> syncing require your Xcode iOS build.
+        </p>
+      `;
+    }
+
+    function renderAzkarTab() {
+      const sub = state.azkar.subtab;
+      const list = state.azkar.lists[sub] || [];
+      return `
+        <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-1.5 rounded-xl bg-surface p-1">
+              ${['morning', 'evening', 'tasbiha'].map((key) => `
+                <button data-azkar-sub="${key}" type="button" class="rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${sub === key ? 'bg-cognac text-espresso font-semibold' : 'text-muted hover:text-oat'}">${key}</button>
+              `).join('')}
+            </div>
+            <button id="btn-reset-azkar" type="button" class="rounded-xl border border-oat/15 bg-surface px-3 py-1.5 text-xs text-muted hover:text-oat">Reset ${sub}</button>
+          </div>
+          <div class="mt-5 space-y-3">
+            ${list.map((item) => {
+              const pct = Math.min(100, Math.round((item.count / Math.max(1, item.target)) * 100));
+              const done = item.count >= item.target;
+              return `
+                <div class="rounded-2xl border border-oat/10 bg-surface p-4">
+                  <div class="flex items-start justify-between gap-4">
+                    <p class="text-sm font-medium text-oat">${escapeHtml(item.text)}</p>
+                    <button data-azkar-tap="${item.id}" type="button" class="shrink-0 rounded-2xl px-4 py-2 text-xs font-semibold transition ${done ? 'bg-sage text-espresso' : 'bg-terracotta text-espresso hover:opacity-90'}">
+                      ${item.count} / ${item.target}
+                    </button>
+                  </div>
+                  <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-espresso">
+                    <div class="h-full rounded-full transition-all duration-300 ${done ? 'bg-sage' : 'bg-cognac'}" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderFoodTab() {
+      const today = todayKey(0);
+      const logs = state.food.logsByDate[today] || [];
+      const totals = logs.reduce((acc, item) => ({
+        calories: acc.calories + Number(item.calories || 0),
+        protein: acc.protein + Number(item.protein || 0),
+        carbs: acc.carbs + Number(item.carbs || 0),
+        fat: acc.fat + Number(item.fat || 0),
+      }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+      const last7 = Array.from({ length: 7 }, (_, i) => {
+        const key = todayKey(-i);
+        const dayLogs = state.food.logsByDate[key] || [];
+        return dayLogs.reduce((s, x) => s + Number(x.calories || 0), 0);
+      });
+      const avg7 = Math.round(last7.reduce((a, b) => a + b, 0) / 7);
+
+      return `
+        <div class="grid gap-4 md:grid-cols-3">
+          <div class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <p class="text-xs text-muted">Today's Calories</p>
+            <p class="mt-1 font-serif text-3xl font-semibold text-oat">${totals.calories}</p>
+            <p class="mt-1 text-xs text-muted">Goal: ${state.food.calorieGoal} kcal</p>
+          </div>
+          <div class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <p class="text-xs text-muted">7-Day Average</p>
+            <p class="mt-1 font-serif text-3xl font-semibold text-cognac">${avg7}</p>
+            <p class="mt-1 text-xs text-muted">kcal / day</p>
+          </div>
+          <div class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <p class="text-xs text-muted">Macros Today</p>
+            <p class="mt-2 text-sm text-oat">P <span class="font-semibold text-sage">${totals.protein}g</span> · C <span class="font-semibold text-cognac">${totals.carbs}g</span> · F <span class="font-semibold text-terracotta">${totals.fat}g</span></p>
+          </div>
+        </div>
+
+        <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-serif text-lg font-semibold text-oat">Log Meal</h2>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-quick-food="Dates & Coffee|180|2|44|1" type="button" class="rounded-lg border border-oat/15 bg-surface px-2.5 py-1 text-xs text-muted hover:text-oat">+ Dates &amp; Coffee</button>
+              <button data-quick-food="Protein Shake|240|32|10|4" type="button" class="rounded-lg border border-oat/15 bg-surface px-2.5 py-1 text-xs text-muted hover:text-oat">+ Shake</button>
+            </div>
+          </div>
+          <form id="food-form" class="mt-4 grid gap-2.5 sm:grid-cols-5">
+            <input id="food-name" type="text" required placeholder="Meal name" class="rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat sm:col-span-2" />
+            <input id="food-cal" type="number" required min="0" placeholder="kcal" class="rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+            <input id="food-p" type="number" min="0" placeholder="Protein g" class="rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+            <button type="submit" class="rounded-xl bg-terracotta px-4 py-2 text-xs font-semibold text-espresso">Add Entry</button>
+          </form>
+          <div class="mt-5 divide-y divide-oat/10">
+            ${logs.length ? logs.map((entry) => `
+              <div class="flex items-center justify-between py-3 text-sm">
+                <div>
+                  <p class="font-medium text-oat">${escapeHtml(entry.name)}</p>
+                  <p class="text-xs text-muted">P ${entry.protein}g · C ${entry.carbs}g · F ${entry.fat}g</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="font-medium text-cognac">${entry.calories} kcal</span>
+                  <button data-del-food="${entry.id}" type="button" class="text-xs text-muted hover:text-terracotta">Remove</button>
+                </div>
+              </div>
+            `).join('') : '<p class="py-4 text-sm text-muted">No meals logged for today yet.</p>'}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderRemindersTab() {
+      const { fastingDay, waterGlasses, waterGoal, affirmations } = state.reminders;
+      const pct = Math.min(100, Math.round((waterGlasses / Math.max(1, waterGoal)) * 100));
+      return `
+        <div class="grid gap-4 md:grid-cols-2">
+          <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <div class="flex items-center justify-between">
+              <h2 class="font-serif text-lg font-semibold text-oat">Hydration</h2>
+              <button id="btn-fasting" type="button" class="rounded-full px-3 py-1 text-xs font-medium ${fastingDay ? 'bg-cognac text-espresso font-semibold' : 'bg-surface text-muted ring-1 ring-oat/15'}">
+                ${fastingDay ? 'Fasting Day: On' : 'Fasting Day: Off'}
+              </button>
+            </div>
+            <p class="mt-3 text-sm text-muted">${fastingDay ? 'Focus on hydration between Iftar and Suhoor.' : 'Steady sips throughout the day.'}</p>
+            <div class="mt-4 flex items-center justify-between">
+              <span class="font-serif text-2xl font-semibold text-oat">${waterGlasses} / ${waterGoal} glasses</span>
+              <div class="flex gap-2">
+                <button id="water-minus" type="button" class="h-10 w-10 rounded-xl border border-oat/15 bg-surface text-lg text-oat hover:border-cognac/50">-</button>
+                <button id="water-plus" type="button" class="h-10 w-10 rounded-xl bg-terracotta text-lg font-semibold text-espresso">+</button>
+              </div>
+            </div>
+            <div class="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-espresso">
+              <div class="h-full rounded-full bg-sage transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+          </section>
+
+          <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <div class="flex items-center justify-between">
+              <h2 class="font-serif text-lg font-semibold text-oat">Affirmations</h2>
+              <span class="text-xs text-muted">${affirmations.length} / 10</span>
+            </div>
+            <ul class="mt-3 space-y-2">
+              ${affirmations.map((aff, idx) => `
+                <li class="flex items-center justify-between gap-2 rounded-2xl border border-oat/10 bg-surface px-3.5 py-2.5 text-sm text-oat">
+                  <span>${escapeHtml(aff)}</span>
+                  <button data-del-aff="${idx}" type="button" class="text-xs text-muted hover:text-terracotta">×</button>
+                </li>
+              `).join('')}
+            </ul>
+            ${affirmations.length < 10 ? `
+              <form id="aff-form" class="mt-3 flex gap-2">
+                <input id="aff-input" type="text" required maxlength="140" placeholder="Add an affirmation..." class="min-w-0 flex-1 rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+                <button type="submit" class="rounded-xl bg-cognac px-3.5 py-2 text-xs font-semibold text-espresso">Save</button>
+              </form>
+            ` : ''}
+          </section>
+        </div>
+      `;
+    }
+
+    function renderWeightChart(measurements) {
+      if (!measurements.length) return '<p class="text-xs text-muted">Add a measurement to see your trend.</p>';
+      const weights = measurements.map((m) => Number(m.weightKg));
+      const min = Math.min(...weights) - 0.5;
+      const max = Math.max(...weights) + 0.5;
+      const span = Math.max(0.5, max - min);
+      const w = 520;
+      const h = 150;
+      const pad = 24;
+      const pts = measurements.map((m, i) => {
+        const x = measurements.length === 1 ? w / 2 : pad + (i / (measurements.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((Number(m.weightKg) - min) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="h-40 w-full overflow-visible">
+          <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="rgba(242,232,220,0.12)" stroke-width="1" />
+          <polyline fill="none" stroke="#d99b52" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" />
+          ${measurements.map((m, i) => {
+            const [x, y] = pts[i].split(',');
+            return `<circle cx="${x}" cy="${y}" r="4" fill="#c86d51" />`;
+          }).join('')}
+        </svg>
+      `;
+    }
+
+    function renderFitnessTab() {
+      const { workouts, measurements, checklist } = state.fitness;
+      const latest = measurements[measurements.length - 1];
+      return `
+        <div class="grid gap-4 md:grid-cols-2">
+          <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <div class="flex items-center justify-between">
+              <h2 class="font-serif text-lg font-semibold text-oat">Weight Trend</h2>
+              <span class="text-xs font-medium text-cognac">${latest ? `${latest.weightKg} kg` : '—'}</span>
+            </div>
+            <div class="mt-3">${renderWeightChart(measurements)}</div>
+            <form id="measure-form" class="mt-3 flex gap-2">
+              <input id="measure-kg" type="number" step="0.1" required placeholder="Weight (kg)" class="min-w-0 flex-1 rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+              <input id="measure-waist" type="number" step="0.5" placeholder="Waist (cm)" class="w-28 rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+              <button type="submit" class="rounded-xl bg-terracotta px-3.5 py-2 text-xs font-semibold text-espresso">Log</button>
+            </form>
+          </section>
+
+          <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+            <h2 class="font-serif text-lg font-semibold text-oat">Daily Checklist</h2>
+            <div class="mt-3 space-y-2">
+              ${checklist.map((item) => `
+                <button data-check-id="${item.id}" type="button" class="flex w-full items-center justify-between rounded-2xl border border-oat/10 bg-surface px-4 py-3 text-left text-sm transition hover:border-cognac/40">
+                  <span class="${item.done ? 'text-muted line-through' : 'text-oat'}">${escapeHtml(item.label)}</span>
+                  <span class="rounded-full px-2.5 py-0.5 text-xs ${item.done ? 'bg-sage/25 text-sage' : 'bg-surfaceAlt text-muted'}">${item.done ? 'Done' : 'Pending'}</span>
+                </button>
+              `).join('')}
+            </div>
+          </section>
+        </div>
+
+        <section class="rounded-3xl border border-oat/10 bg-charcoal p-5">
+          <h2 class="font-serif text-lg font-semibold text-oat">Gym Log</h2>
+          <form id="workout-form" class="mt-3 grid gap-2 sm:grid-cols-3">
+            <input id="workout-title" type="text" required placeholder="Session (e.g. Pull & Conditioning)" class="rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+            <input id="workout-notes" type="text" placeholder="Key lifts / sets" class="rounded-xl border border-oat/15 bg-surface px-3 py-2 text-sm text-oat" />
+            <button type="submit" class="rounded-xl bg-cognac px-4 py-2 text-xs font-semibold text-espresso">Save Session</button>
+          </form>
+          <div class="mt-4 space-y-2.5">
+            ${workouts.map((w) => `
+              <div class="rounded-2xl border border-oat/10 bg-surface px-4 py-3">
+                <div class="flex items-center justify-between">
+                  <p class="text-sm font-medium text-oat">${escapeHtml(w.title)}</p>
+                  <span class="text-xs text-muted">${w.date}</span>
+                </div>
+                ${w.notes ? `<p class="mt-1 text-xs text-muted">${escapeHtml(w.notes)}</p>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </section>
+        <p class="rounded-2xl border border-oat/10 bg-charcoal/60 px-4 py-3 text-xs text-muted">
+          Apple Health auto-sync (steps, HRV, sleep stages, body fat) is read-only in the native <span class="text-oat">HealthKit</span> iOS build.
+        </p>
+      `;
+    }
+
+    function render() {
+      renderHeaderDate();
+      renderTabs();
+      const container = document.getElementById('tab-content');
+      if (state.activeTab === 'alarms') container.innerHTML = renderAlarmsTab();
+      else if (state.activeTab === 'azkar') container.innerHTML = renderAzkarTab();
+      else if (state.activeTab === 'food') container.innerHTML = renderFoodTab();
+      else if (state.activeTab === 'reminders') container.innerHTML = renderRemindersTab();
+      else container.innerHTML = renderFitnessTab();
+      bindDynamicEvents();
+    }
+
+    function bindDynamicEvents() {
+      document.getElementById('btn-chime')?.addEventListener('click', playTestChime);
+      document.getElementById('fajr-time')?.addEventListener('change', (e) => {
+        state.alarms.fajrTime = e.target.value; saveState(); render();
+      });
+      document.getElementById('sherouk-time')?.addEventListener('change', (e) => {
+        state.alarms.sheroukTime = e.target.value; saveState();
+      });
+      document.getElementById('cycle-range')?.addEventListener('input', (e) => {
+        state.alarms.cycles = Number(e.target.value); saveState(); render();
+      });
+      document.querySelectorAll('[data-alarm-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = state.alarms.items.find((a) => a.id === btn.dataset.alarmToggle);
+          if (item) { item.enabled = !item.enabled; saveState(); render(); }
+        });
+      });
+      document.getElementById('alarm-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const label = document.getElementById('alarm-label').value.trim();
+        const time = document.getElementById('alarm-time').value;
+        if (!label) return;
+        state.alarms.items.push({ id: `a-${Date.now()}`, label, time, enabled: true });
+        saveState(); render(); showToast('Alarm added');
+      });
+
+      document.querySelectorAll('[data-azkar-sub]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.azkar.subtab = btn.dataset.azkarSub; saveState(); render();
+        });
+      });
+      document.querySelectorAll('[data-azkar-tap]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const list = state.azkar.lists[state.azkar.subtab];
+          const item = list.find((x) => x.id === btn.dataset.azkarTap);
+          if (item) { item.count += 1; saveState(); render(); }
+        });
+      });
+      document.getElementById('btn-reset-azkar')?.addEventListener('click', () => {
+        state.azkar.lists[state.azkar.subtab].forEach((x) => { x.count = 0; });
+        saveState(); render(); showToast('Azkar counters reset');
+      });
+
+      document.getElementById('food-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const today = todayKey(0);
+        state.food.logsByDate[today] = state.food.logsByDate[today] || [];
+        state.food.logsByDate[today].push({
+          id: `f-${Date.now()}`,
+          name: document.getElementById('food-name').value.trim(),
+          calories: Number(document.getElementById('food-cal').value) || 0,
+          protein: Number(document.getElementById('food-p').value) || 0,
+          carbs: 0,
+          fat: 0,
+        });
+        saveState(); render(); showToast('Meal logged');
+      });
+      document.querySelectorAll('[data-quick-food]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [name, calories, protein, carbs, fat] = btn.dataset.quickFood.split('|');
+          const today = todayKey(0);
+          state.food.logsByDate[today] = state.food.logsByDate[today] || [];
+          state.food.logsByDate[today].push({
+            id: `f-${Date.now()}`, name, calories: +calories, protein: +protein, carbs: +carbs, fat: +fat,
+          });
+          saveState(); render(); showToast(`Added ${name}`);
+        });
+      });
+      document.querySelectorAll('[data-del-food]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const today = todayKey(0);
+          state.food.logsByDate[today] = (state.food.logsByDate[today] || []).filter((x) => x.id !== btn.dataset.delFood);
+          saveState(); render();
+        });
+      });
+
+      document.getElementById('btn-fasting')?.addEventListener('click', () => {
+        state.reminders.fastingDay = !state.reminders.fastingDay; saveState(); render();
+      });
+      document.getElementById('water-minus')?.addEventListener('click', () => {
+        state.reminders.waterGlasses = Math.max(0, state.reminders.waterGlasses - 1); saveState(); render();
+      });
+      document.getElementById('water-plus')?.addEventListener('click', () => {
+        state.reminders.waterGlasses = Math.min(20, state.reminders.waterGlasses + 1); saveState(); render();
+      });
+      document.getElementById('aff-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (state.reminders.affirmations.length >= 10) return;
+        const val = document.getElementById('aff-input').value.trim();
+        if (!val) return;
+        state.reminders.affirmations.push(val); saveState(); render(); showToast('Affirmation saved');
+      });
+      document.querySelectorAll('[data-del-aff]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.reminders.affirmations.splice(Number(btn.dataset.delAff), 1); saveState(); render();
+        });
+      });
+
+      document.getElementById('measure-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const kg = Number(document.getElementById('measure-kg').value);
+        const waist = Number(document.getElementById('measure-waist').value) || null;
+        if (!kg) return;
+        state.fitness.measurements.push({ id: `m-${Date.now()}`, date: todayKey(0), weightKg: kg, waistCm: waist });
+        saveState(); render(); showToast('Measurement saved');
+      });
+      document.querySelectorAll('[data-check-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = state.fitness.checklist.find((c) => c.id === btn.dataset.checkId);
+          if (item) { item.done = !item.done; saveState(); render(); }
+        });
+      });
+      document.getElementById('workout-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('workout-title').value.trim();
+        const notes = document.getElementById('workout-notes').value.trim();
+        if (!title) return;
+        state.fitness.workouts.unshift({ id: `w-${Date.now()}`, date: todayKey(0), title, notes });
+        saveState(); render(); showToast('Session saved');
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        saveState();
+        render();
+      });
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `yomi-backup-${todayKey(0)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported JSON backup');
+    });
+
+    document.getElementById('input-import').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        state = { ...createDefaultState(), ...parsed };
+        saveState();
+        render();
+        showToast('Imported JSON backup');
+      } catch (err) {
+        console.error(err);
+        showToast('Invalid JSON file');
+      }
+      e.target.value = '';
+    });
+
+    const resetModal = document.getElementById('reset-modal');
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    });
+    document.getElementById('cancel-reset').addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+    document.getElementById('confirm-reset').addEventListener('click', () => {
+      state = createDefaultState();
+      saveState();
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+      render();
+      showToast('Reset to defaults');
+    });
+
+    render();
+  </script>
+</body>
+</html>
